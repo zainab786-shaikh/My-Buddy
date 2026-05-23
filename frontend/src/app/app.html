@@ -1,0 +1,225 @@
+<div class="app-container">
+  <!-- Top Application Header Banner -->
+  <header class="app-header">
+    <div class="brand-section">
+      <span class="brand-icon">🤖</span>
+      <div>
+        <h1 class="app-title">Buddy</h1>
+      </div>
+    </div>
+    
+    <div class="header-controls">
+      <div class="status-badge" [class.offline]="!isBackendOnline()">
+        <span class="status-dot"></span>
+        <span>{{ isBackendOnline() ? "Buddy Online" : "Ollama Offline" }}</span>
+      </div>
+      
+      <button 
+        class="call-btn" 
+        (click)="startCall()"
+        [disabled]="!isBackendOnline()"
+        [style.opacity]="isBackendOnline() ? 1 : 0.6"
+      >
+        📞 Start Voice Call
+      </button>
+    </div>
+  </header>
+
+  <!-- Backend Alert Warning -->
+  <div *ngIf="backendError()" style="
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    padding: 0.85rem 1.25rem;
+    border-radius: 12px;
+    color: #f87171;
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+    line-height: 1.4
+  ">
+    <strong>⚠️ Notice:</strong> {{ backendError() }}
+  </div>
+
+  <!-- Main Core Dashboard -->
+  <div class="dashboard-grid">
+    <!-- Left Side: Standard Text Chat Dashboard -->
+    <div class="chat-container-card">
+      <div class="chat-card-header">
+        <div class="model-selector-wrap">
+          <span style="font-size: 0.85rem; color: var(--text-secondary)">Ollama Model:</span>
+          <select
+            [ngModel]="selectedModel()"
+            (ngModelChange)="selectedModel.set($event)"
+            class="model-select-dropdown"
+            [disabled]="models().length === 0"
+          >
+            <option *ngIf="models().length === 0" value="llama3">Llama 3 (Offline Demo)</option>
+            <option *ngFor="let m of models()" [value]="m">{{ m }}</option>
+          </select>
+        </div>
+        
+        <button *ngIf="messages().length > 0" class="clear-chat-btn" (click)="handleClearHistory()">
+          Clear Session
+        </button>
+      </div>
+
+      <app-chat-bubbles 
+        [messages]="messages()" 
+        [isThinking]="isThinking()" 
+        [activeSpeechText]="activeSpeechText() || ''"
+        (speak)="handleToggleSpeech($event)"
+      ></app-chat-bubbles>
+
+      <div class="chat-input-bar">
+        <textarea
+          class="chat-textarea"
+          [placeholder]="isBackendOnline() ? 'Type a message to Buddy...' : 'Buddy is offline. Launch your server...'"
+          [ngModel]="textInput()"
+          (ngModelChange)="textInput.set($event)"
+          (keydown)="onKeyDown($event)"
+          [disabled]="!isBackendOnline()"
+        ></textarea>
+        
+        <button
+          *ngIf="true"
+          class="mic-toggle-btn"
+          [class.listening-active]="speechService.isListening()"
+          (click)="speechService.isListening() ? speechService.stopListening() : speechService.startListening()"
+          [title]="speechService.isListening() ? 'Stop listening' : 'Talk via Speech-to-Text'"
+          [disabled]="!isBackendOnline()"
+        >
+          🎙️
+        </button>
+
+        <button
+          class="send-message-btn"
+          (click)="handleSendMessage()"
+          [disabled]="!textInput().trim() || !isBackendOnline()"
+        >
+          ➔
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN VOICE CALL PAGE OVERLAY -->
+  <div *ngIf="isCallActive()" class="call-fullscreen-overlay">
+    <div class="call-header">
+      <h2>Buddy</h2>
+      <div class="call-status" [ngClass]="getVisualizerState()">
+        <span *ngIf="isThinking()">Thinking...</span>
+        <span *ngIf="speechService.isSpeaking()">Speaking...</span>
+        <span *ngIf="speechService.isListening()">Listening...</span>
+        <span *ngIf="!isThinking() && !speechService.isSpeaking() && !speechService.isListening()">Idle</span>
+      </div>
+    </div>
+
+    <!-- Large audio reactive orb visualizer -->
+    <div class="call-visualizer-wrap">
+      <app-voice-visualizer [state]="getVisualizerState()"></app-voice-visualizer>
+    </div>
+
+    <div class="call-controls-panel">
+      <!-- Continuous Voice hands-free toggle -->
+      <div class="hands-free-toggle-banner">
+        <div class="hands-free-text">
+          Hands-Free Mode: <strong>{{ handsFree() ? "Enabled" : "Disabled" }}</strong>
+        </div>
+        <label class="switch">
+          <input
+            type="checkbox"
+            [ngModel]="handsFree()"
+            (change)="onHandsFreeChange($event)"
+          />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- Call settings slider bars -->
+      <div class="voice-settings-bar">
+        <div class="v-setting-col">
+          <label>System Voice</label>
+          <select
+            [value]="speechService.selectedVoiceName()"
+            (change)="onVoiceSelect($event)"
+            class="voice-select"
+          >
+            <option *ngFor="let v of speechService.voices()" [value]="v.name">
+              {{ v.name }} ({{ v.lang }})
+            </option>
+          </select>
+        </div>
+
+        <div class="v-setting-col">
+          <label>Talking Speed ({{ speechService.rate().toFixed(1) }}x)</label>
+          <input
+            type="range"
+            min="0.5"
+            max="2.0"
+            step="0.1"
+            [value]="speechService.rate()"
+            (input)="onSpeedChange($event)"
+            class="range-slider"
+          />
+        </div>
+
+        <div class="v-setting-col">
+          <label>Pitch ({{ speechService.pitch().toFixed(1) }})</label>
+          <input
+            type="range"
+            min="0.5"
+            max="1.5"
+            step="0.1"
+            [value]="speechService.pitch()"
+            (input)="onPitchChange($event)"
+            class="range-slider"
+          />
+        </div>
+      </div>
+
+      <!-- Bottom Call Control Buttons -->
+      <div class="call-buttons-row">
+        <!-- Interruption Button / Mute -->
+        <button 
+          class="circle-control-btn"
+          (click)="speechService.stopSpeaking()"
+          title="Interrupt Buddy Speaking"
+        >
+          🔇
+        </button>
+
+        <!-- Central Manual Push-to-Talk Recording Trigger -->
+        <button
+          *ngIf="!handsFree()"
+          class="voice-input-trigger-btn"
+          [class.recording-active]="speechService.isListening()"
+          (mousedown)="speechService.startListening()"
+          (mouseup)="speechService.stopListening()"
+          (touchstart)="speechService.startListening()"
+          (touchend)="speechService.stopListening()"
+          title="Hold to Speak (Push-to-Talk)"
+        >
+          🎤
+        </button>
+
+        <button
+          *ngIf="handsFree()"
+          class="voice-input-trigger-btn"
+          [class.recording-active]="speechService.isListening()"
+          (click)="speechService.isListening() ? speechService.stopListening() : speechService.startListening()"
+          title="Toggle Listening"
+        >
+          🎤
+        </button>
+
+        <!-- End Call Button -->
+        <button 
+          class="circle-control-btn active-red" 
+          (click)="endCall()"
+          title="End Voice Call"
+        >
+          🔴
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

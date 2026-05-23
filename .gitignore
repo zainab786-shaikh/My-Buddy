@@ -1,0 +1,30 @@
+# System Files
+.DS_Store
+Thumbs.db
+
+# Frontend Dependencies & Output
+node_modules/
+dist/
+.angular/
+tmp/
+out-tsc/
+bazel-out/
+
+# Python Virtual Environments & Cache
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.tox/
+.poetry/
+
+# Logs & Environment Variables
+*.log
+.env
+.env.*
+connect.lock

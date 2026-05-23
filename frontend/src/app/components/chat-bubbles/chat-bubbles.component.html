@@ -1,0 +1,61 @@
+<div class="chat-messages-scroll">
+  <div *ngIf="messages.length === 0" class="chat-empty-state">
+    <div class="empty-avatar">👋</div>
+    <h3>Meet Buddy</h3>
+    <p>Your local companion. Start talking by typing below or launch a call!</p>
+    <div class="suggested-prompts">
+      <span class="prompt-chip">"My name is Zainab."</span>
+      <span class="prompt-chip">"I prefer working in Dark Mode."</span>
+      <span class="prompt-chip">"Tell me a short bedtime story."</span>
+    </div>
+  </div>
+
+  <ng-container *ngIf="messages.length > 0">
+    <div *ngFor="let msg of messages" class="message-row" [ngClass]="msg.role === 'user' ? 'user-row' : 'buddy-row'">
+      <div *ngIf="msg.role !== 'user'" class="message-avatar">🤖</div>
+      
+      <div class="message-bubble" [ngClass]="msg.role === 'user' ? 'user-bubble' : 'buddy-bubble'">
+        <div class="message-content" style="display: flex; align-items: flex-start; gap: 0.75rem;">
+          <div style="flex: 1;">{{ msg.content }}</div>
+          
+          <button
+            *ngIf="msg.role !== 'user'"
+            (click)="onSpeakClick(msg.content)"
+            class="speech-play-btn"
+            [class.speaking-active]="activeSpeechText === msg.content"
+            [title]="activeSpeechText === msg.content ? 'Stop speaking' : 'Speak response'"
+            [style.background]="'transparent'"
+            [style.border]="'none'"
+            [style.cursor]="'pointer'"
+            [style.fontSize]="'0.95rem'"
+            [style.opacity]="activeSpeechText === msg.content ? '1' : '0.5'"
+            [style.transition]="'opacity 0.2s, transform 0.2s'"
+            [style.padding]="'2px 0 0 0'"
+            [style.color]="activeSpeechText === msg.content ? '#f43f5e' : 'var(--text-secondary)'"
+          >
+            {{ activeSpeechText === msg.content ? '⏹️' : '🔊' }}
+          </button>
+        </div>
+        
+        <div *ngIf="msg.timestamp" class="message-timestamp">
+          {{ formatTime(msg.timestamp) }}
+        </div>
+      </div>
+      
+      <div *ngIf="msg.role === 'user'" class="message-avatar user-avatar">👤</div>
+    </div>
+  </ng-container>
+
+  <div *ngIf="isThinking" class="message-row buddy-row">
+    <div class="message-avatar">🤖</div>
+    <div class="message-bubble buddy-bubble thinking-bubble">
+      <div class="typing-indicator">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+    </div>
+  </div>
+  
+  <div #bottomAnchor></div>
+</div>
